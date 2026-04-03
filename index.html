@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulasi Dualisme Cahaya</title>
+
+<style>
+body{
+  margin:0;
+  font-family:Arial;
+  background:#0f172a;
+  color:white;
+}
+
+.container{
+  display:flex;
+  height:100vh;
+}
+
+.left{
+  width:70%;
+  background:black;
+}
+
+.right{
+  width:30%;
+  padding:15px;
+  background:#020617;
+  overflow:auto;
+}
+
+canvas{
+  width:100%;
+  height:100%;
+}
+
+button,input{
+  width:100%;
+  margin:5px 0;
+  padding:10px;
+  border:none;
+  border-radius:8px;
+}
+
+button{
+  background:#3b82f6;
+  color:white;
+}
+
+#spectrum{
+  height:20px;
+  border-radius:5px;
+}
+
+.box{
+  margin-top:10px;
+  background:#111827;
+  padding:10px;
+  border-radius:8px;
+  font-size:14px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<div class="left">
+<canvas id="canvas"></canvas>
+</div>
+
+<div class="right">
+
+<h2>🌈 Spektrum</h2>
+<input type="range" min="1" max="100" value="50" id="freq">
+<div id="spectrum"></div>
+
+<button onclick="mode='wave'">🌊 Gelombang</button>
+<button onclick="mode='particle'">⚛️ Partikel</button>
+
+<h3>🧪 Efek Fotolistrik</h3>
+<button onclick="togglePhoto()">Aktifkan</button>
+<div id="photoStatus" class="box"></div>
+
+<h3>⚡ Tegangan Penghenti</h3>
+<input type="range" min="0" max="50" value="0" id="voltage">
+<div id="voltageInfo" class="box"></div>
+
+<h3>📊 Grafik Energi vs Frekuensi</h3>
+<canvas id="graph" width="300" height="200"></canvas>
+<div id="graphInfo" class="box"></div>
+
+<h3>🧠 Penjelasan Otomatis</h3>
+<div id="explanationBox" class="box"></div>
+
+<h3>🧪 Mode Eksperimen</h3>
+<button onclick="startExperiment()">Simpan Data</button>
+<div id="experimentBox" class="box"></div>
+
+<h3>🎯 Kegunaan Eksperimen</h3>
+<div id="experimentPurpose" class="box"></div>
+
+<h3>📘 Panduan</h3>
+<button onclick="toggleGuide()">Tampilkan / Sembunyikan</button>
+<div id="guideBox" class="box"></div>
+
+</div>
+</div>
+
+<script>
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+const graph = document.getElementById("graph");
+const gctx = graph.getContext("2d");
+
+canvas.width = window.innerWidth*0.7;
+canvas.height = window.innerHeight;
+
+let freq = 50;
+let mode = "wave";
+let time = 0;
+
+let photoOn = false;
+let workFunction = 40;
+let voltage = 0;
+
+let particles = [];
+let electrons = [];
+let currentX = 40;
+let experimentData = [];
+
+/* SLIDER */
+const freqSlider = document.getElementById("freq");
+const voltageSlider = document.getElementById("voltage");
+
+freqSlider.oninput = ()=>{
+  freq = freqSlider.value;
+  updateSpectrum();
+  updateParticles();
+};
+
+voltageSlider.oninput = ()=>{
+  voltage = voltageSlider.value;
+};
+
+/* SPEKTRUM */
+function updateSpectrum(){
+  let color = `hsl(${freq*3},100%,50%)`;
+  document.getElementById("spectrum").style.background = color;
+}
+updateSpectrum();
+
+/* PARTIKEL */
+function updateParticles(){
+  particles = [];
+  let count = Math.floor(freq/2);
+
+  for(let i=0;i<count;i++){
+    particles.push({
+      x: Math.random()*canvas.width,
+      y: Math.random()*canvas.height,
+      speed: freq/20
+    });
+  }
+}
+updateParticles();
+
+/* ANIMASI */
+function animate(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+
+  if(mode==="wave"){
+    ctx.beginPath();
+    for(let x=0;x<canvas.width;x++){
+      let y = canvas.height/2 + Math.sin((x+time)/20)*freq;
+      ctx.lineTo(x,y);
+    }
+    ctx.strokeStyle="cyan";
+    ctx.stroke();
+  }
+
+  if(mode==="particle"){
+    particles.forEach(p=>{
+      p.x += p.speed;
+      if(p.x > canvas.width) p.x = 0;
+
+      ctx.beginPath();
+      ctx.arc(p.x,p.y,3,0,Math.PI*2);
+      ctx.fillStyle = `hsl(${freq*3},100%,50%)`;
+      ctx.fill();
+    });
+  }
+
+  if(photoOn){
+    ctx.fillStyle = "gray";
+    ctx.fillRect(100, canvas.height/2 - 50, 20, 100);
+
+    ctx.beginPath();
+    ctx.moveTo(0, canvas.height/2);
+    ctx.lineTo(100, canvas.height/2);
+    ctx.strokeStyle = `hsl(${freq*3},100%,50%)`;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    let Ek = freq - workFunction - voltage;
+
+    if(Ek > 0){
+      if(Math.random() < 0.3){
+        electrons.push({
+          x: 120,
+          y: canvas.height/2,
+          speed: Ek/5
+        });
+      }
+
+      electrons.forEach(e=>{
+        e.x += e.speed;
+        ctx.beginPath();
+        ctx.arc(e.x, e.y + (Math.random()*20-10), 4, 0, Math.PI*2);
+        ctx.fillStyle = "yellow";
+        ctx.fill();
+      });
+
+      document.getElementById("photoStatus").innerHTML =
+      "⚡ Elektron keluar<br>Energi kinetik: " + Ek.toFixed(1);
+
+    }else{
+      electrons = [];
+      document.getElementById("photoStatus").innerHTML =
+      "🛑 Elektron terhenti (tegangan terlalu besar)";
+    }
+  }
+
+  time+=2;
+  drawGraph();
+  requestAnimationFrame(animate);
+}
+animate();
+
+/* GRAFIK */
+function drawGraph(){
+  gctx.clearRect(0,0,graph.width,graph.height);
+
+  gctx.beginPath();
+  gctx.moveTo(40,10);
+  gctx.lineTo(40,180);
+  gctx.lineTo(290,180);
+  gctx.strokeStyle="white";
+  gctx.stroke();
+
+  gctx.beginPath();
+  for(let x=0;x<100;x++){
+    let y = x*1.5;
+    gctx.lineTo(40 + x*2, 180 - y);
+  }
+  gctx.strokeStyle="lime";
+  gctx.stroke();
+
+  let wfY = 180 - workFunction*1.5;
+  gctx.beginPath();
+  gctx.moveTo(40,wfY);
+  gctx.lineTo(290,wfY);
+  gctx.strokeStyle="red";
+  gctx.stroke();
+
+  let targetX = 40 + freq*2;
+  currentX += (targetX - currentX)*0.1;
+
+  let energy = (currentX-40)/2 * 1.5;
+  let yPos = 180 - energy;
+
+  gctx.beginPath();
+  gctx.moveTo(currentX,180);
+  gctx.lineTo(currentX,yPos);
+  gctx.strokeStyle="yellow";
+  gctx.stroke();
+
+  gctx.beginPath();
+  gctx.arc(currentX,yPos,6,0,Math.PI*2);
+  gctx.fillStyle="yellow";
+  gctx.fill();
+
+  let fValue = (currentX-40)/2;
+
+  document.getElementById("graphInfo").innerHTML =
+  "Frekuensi: "+Math.floor(fValue)+
+  "<br>Energi: "+energy.toFixed(1);
+
+  document.getElementById("voltageInfo").innerHTML =
+  "⚡ Tegangan: " + voltage +
+  "<br>Mengurangi energi elektron";
+
+  let explanation = (fValue < workFunction) ?
+  "Frekuensi rendah → tidak terjadi fotolistrik" :
+  "Frekuensi naik → energi naik → elektron lebih cepat";
+
+  document.getElementById("explanationBox").innerHTML = explanation;
+}
+
+/* EKSPERIMEN */
+function startExperiment(){
+  let Ek = freq - workFunction - voltage;
+
+  experimentData.push({
+    f: freq,
+    energy: Ek,
+    voltage: voltage
+  });
+
+  let text = "<b>Data Percobaan:</b><br>";
+
+  experimentData.slice(-5).forEach(d=>{
+    text += `f:${d.f} | E:${d.energy.toFixed(1)} | V:${d.voltage}<br>`;
+  });
+
+  document.getElementById("experimentBox").innerHTML = text;
+
+  showExperimentPurpose();
+}
+
+/* KEGUNAAN EKSPERIMEN */
+function showExperimentPurpose(){
+  document.getElementById("experimentPurpose").innerHTML = `
+  1. Membuktikan cahaya sebagai partikel (foton)<br>
+  2. Menunjukkan frekuensi menentukan energi<br>
+  3. Menjelaskan syarat elektron keluar<br>
+  4. Memahami pengaruh tegangan penghenti<br>
+  5. Melatih analisis data eksperimen<br><br>
+  💡 Simulasi ini berfungsi sebagai laboratorium virtual.
+  `;
+}
+
+/* TOGGLE */
+function togglePhoto(){ photoOn = !photoOn; }
+
+function toggleGuide(){
+  const guide = document.getElementById("guideBox");
+  guide.innerHTML = (guide.innerHTML === "") ?
+  "1. Atur frekuensi<br>2. Aktifkan fotolistrik<br>3. Atur tegangan<br>4. Simpan data eksperimen" : "";
+}
+</script>
+
+</body>
+</html>
